@@ -1,0 +1,29 @@
+{% extends "index.html" %}
+{% block title %}Student form{% endblock %}
+{% block content %}
+<div class="panel mx-auto" style="max-width:720px">
+  <h2 class="mb-3">{% block heading %}Add student{% endblock %}</h2>
+  <form method="post" class="row g-3">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    {% for field, label, kind in [('usn','USN','text'), ('name','Full name','text'),
+                                  ('email','Email','email'), ('phone','Phone','tel')] %}
+    <div class="col-md-6"><label class="form-label" for="{{ field }}">{{ label }}</label>
+      <input class="form-control" id="{{ field }}" name="{{ field }}" type="{{ kind }}"
+             value="{{ s[field] or '' }}" {{ 'required' if field in ['usn','name'] }}></div>
+    {% endfor %}
+    <div class="col-md-6"><label class="form-label" for="dept">Department</label>
+      <select class="form-select" id="dept" name="dept" required>
+        {% for d in DEPTS %}<option {{ 'selected' if d == s['dept'] }}>{{ d }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-6"><label class="form-label" for="sem">Semester</label>
+      <select class="form-select" id="sem" name="sem" required>
+        {% for n in range(1, 9) %}
+        <option {{ 'selected' if n|string == s['sem']|string }}>{{ n }}</option>{% endfor %}
+      </select></div>
+    <div class="col-12">
+      <button class="btn btn-gold">Save student</button>
+      <a class="btn btn-link" href="{{ url_for('view') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

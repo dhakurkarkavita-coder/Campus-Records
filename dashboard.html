@@ -1,0 +1,89 @@
+{% extends "index.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="mb-4">Analytics dashboard</h1>
+<div class="row g-4">
+  {% for label, value in [('Total students', total),
+       ('Departments with students', dept_values|select|list|length),
+       ('Active semesters', sem_values|select|list|length)] %}
+  <div class="col-md-4"><div class="panel lift">
+    <div>{{ label }}</div><div class="stat" data-count="{{ value }}">0</div>
+  </div></div>
+  {% endfor %}
+  <div class="col-lg-5"><div class="panel h-100">
+    <h2 class="h5">Department share</h2>
+    <div style="height:280px"><canvas id="deptChart"></canvas></div>
+  </div></div>
+  <div class="col-lg-7"><div class="panel h-100">
+    <h2 class="h5">Students per semester</h2>
+    <div style="height:280px"><canvas id="semChart"></canvas></div>
+  </div></div>
+  <div class="col-lg-8"><div class="panel">
+    <h2 class="h5">Departments in 3D</h2>
+    <div id="bars" style="height:300px"></div>
+    <div id="legend" class="d-flex flex-wrap gap-3 justify-content-center"></div>
+  </div></div>
+  <div class="col-lg-4"><div class="panel h-100">
+    <h2 class="h5">Semester statistics</h2>
+    <table class="table table-sm">
+      <tr><th>Semester</th><th>Students</th><th>Share</th></tr>
+      {% for n in sem_values %}
+      <tr><td>{{ loop.index }}</td><td>{{ n }}</td>
+          <td>{{ (100 * n / total)|round(1) if total else 0 }}%</td></tr>
+      {% endfor %}
+    </table>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+const depts = {{ DEPTS|tojson }}, dv = {{ dept_values|tojson }};
+const colors = ['#168f89','#ffb62e','#4361ee','#ef6f6c','#8e6cc9','#56a3a6'];
+if (window.Chart) {
+  const base = {maintainAspectRatio: false};
+  new Chart(document.getElementById('deptChart'), {type: 'doughnut',
+    data: {labels: depts, datasets: [{data: dv, backgroundColor: colors}]},
+    options: base});
+  new Chart(document.getElementById('semChart'), {type: 'bar',
+    data: {labels: [1,2,3,4,5,6,7,8].map(n => 'Sem ' + n),
+           datasets: [{label: 'Students', data: {{ sem_values|tojson }},
+                       backgroundColor: '#4361ee', borderRadius: 6}]},
+    options: {...base, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}});
+}
+depts.forEach((d, i) => document.getElementById('legend').insertAdjacentHTML(
+  'beforeend', `<span><b style="color:${colors[i]}">■</b> ${d}: ${dv[i]}</span>`));
+
+if (window.THREE) {
+  const box = document.getElementById('bars');
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(40, box.clientWidth / 300, .1, 100);
+  cam.position.set(0, 7, 14); cam.lookAt(0, 1.5, 0);
+  const r = new THREE.WebGLRenderer({alpha: true, antialias: true});
+  r.setSize(box.clientWidth, 300); box.appendChild(r.domElement);
+  const light = new THREE.DirectionalLight(0xffffff, .7);
+  light.position.set(4, 8, 6);
+  scene.add(light, new THREE.AmbientLight(0xffffff, .5));
+  const group = new THREE.Group(), max = Math.max(...dv, 1);
+  const bars = dv.map((v, i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshLambertMaterial({color: colors[i]}));
+    m.position.x = (i - 2.5) * 1.6;
+    m.userData.h = Math.max(v / max * 5, .05);
+    group.add(m); return m;
+  });
+  scene.add(group);
+  let t = 0;
+  (function tick() {
+    t = still ? 1 : t + .012;
+    bars.forEach(b => {
+      b.scale.y = b.userData.h * Math.min(t, 1);
+      b.position.y = b.scale.y / 2;
+    });
+    group.rotation.y = still ? 0 : Math.sin(t * .6) * .35;
+    r.render(scene, cam);
+    if (!still) requestAnimationFrame(tick);
+  })();
+}
+</script>
+{% endblock %}
